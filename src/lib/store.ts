@@ -1320,7 +1320,6 @@ export const useWarehouse = create<Store>()(
         const state = get();
         const batch = state.productionBatches.find((entry) => entry.id === batchId);
         if (!batch || !isActiveProductionStage(batch.stage)) return false;
-        if ((state.productionMoves ?? []).some(m=>!m.cancelledAt&&m.planId===batchId)) return false;
         const now = new Date().toISOString();
         set({
           productionBatches: state.productionBatches.map((entry) =>

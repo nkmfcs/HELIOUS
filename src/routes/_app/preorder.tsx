@@ -20,13 +20,6 @@ import {
 } from "@/lib/production";
 import { COLORS, PACK, SIZES, type Color } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { ProductionMovements } from "@/components/production-movements";
-import {
-  replayProduction,
-  remainingPlanItems,
-  physicalProductionQty,
-  physicalStageQty,
-} from "@/lib/production-moves";
 
 export const Route = createFileRoute("/_app/preorder")({ component: PreorderPage });
 
@@ -39,31 +32,19 @@ function PreorderPage() {
   const cancelProductionBatch = useWarehouse((s) => s.cancelProductionBatch);
   const [selection, setSelection] = useState<Selection>({});
   const [showAll, setShowAll] = useState(false);
-  const [pageTab, setPageTab] = useState<"production" | "plan">("production");
 
-  const moves = state.productionMoves ?? [];
-  const physical = replayProduction(moves).balances;
-  const productionBatches = (state.productionBatches ?? [])
-    .map((b) => (b.stage === "cutting" ? { ...b, items: remainingPlanItems(b, moves) } : b))
-    .filter((b) => b.items.length > 0);
+  // Журнал производства убран: склад меняется только заказами и приходом.
+  const productionBatches = (state.productionBatches ?? []).filter((b) => b.items.length > 0);
   const allRows = COLORS.flatMap((color) =>
     SIZES.map((size) => {
       const pairs = state.stock[color][size] ?? 0;
       return { color, size, pairs, need: Math.max(0, state.lowThreshold - pairs) };
     }),
   ).map((row) => {
-    const inProduction =
-      productionQtyFor(productionBatches, row.color, row.size) +
-      physicalProductionQty(physical, row.color, row.size);
-    const cutting =
-      productionQtyFor(productionBatches, row.color, row.size, "cutting") +
-      physicalStageQty(physical, "cutting", row.color, row.size);
-    const sewing =
-      productionQtyFor(productionBatches, row.color, row.size, "sewing") +
-      physicalStageQty(physical, "sewing", row.color, row.size);
-    const packaging =
-      productionQtyFor(productionBatches, row.color, row.size, "packaging") +
-      physicalStageQty(physical, "packaging", row.color, row.size);
+    const inProduction = productionQtyFor(productionBatches, row.color, row.size);
+    const cutting = productionQtyFor(productionBatches, row.color, row.size, "cutting");
+    const sewing = productionQtyFor(productionBatches, row.color, row.size, "sewing");
+    const packaging = productionQtyFor(productionBatches, row.color, row.size, "packaging");
     return {
       ...row,
       inProduction,
@@ -88,23 +69,17 @@ function PreorderPage() {
 
   const stagePairs = useMemo(
     () => ({
-      cutting:
-        activeBatches
-          .filter((batch) => batch.stage === "cutting")
-          .reduce((sum, batch) => sum + productionPairs(batch), 0) +
-        physicalStageQty(physical, "cutting"),
-      sewing:
-        activeBatches
-          .filter((batch) => batch.stage === "sewing")
-          .reduce((sum, batch) => sum + productionPairs(batch), 0) +
-        physicalStageQty(physical, "sewing"),
-      packaging:
-        activeBatches
-          .filter((batch) => batch.stage === "packaging")
-          .reduce((sum, batch) => sum + productionPairs(batch), 0) +
-        physicalStageQty(physical, "packaging"),
+      cutting: activeBatches
+        .filter((batch) => batch.stage === "cutting")
+        .reduce((sum, batch) => sum + productionPairs(batch), 0),
+      sewing: activeBatches
+        .filter((batch) => batch.stage === "sewing")
+        .reduce((sum, batch) => sum + productionPairs(batch), 0),
+      packaging: activeBatches
+        .filter((batch) => batch.stage === "packaging")
+        .reduce((sum, batch) => sum + productionPairs(batch), 0),
     }),
-    [activeBatches, physical],
+    [activeBatches],
   );
 
   const clientMissing = state.orders
@@ -195,51 +170,22 @@ function PreorderPage() {
   }
 
   function cancelBatch(batchId: string) {
-    if (!window.confirm("Отменить этот предзаказ? Остатки склада не изменятся.")) return;
+    if (!window.confirm("Убрать этот предзаказ? Остатки склада не изменятся.")) return;
     if (!cancelProductionBatch(batchId)) {
       toast.error("Не удалось отменить партию");
       return;
     }
-    toast("Партия снята с производства");
+    toast("Предзаказ убран");
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Производство</h1>
-        <p className="mt-1 text-sm text-muted">
-          Остатки, работники и план выпуска — в одном месте.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">Предзаказ</h1>
+        <p className="mt-1 text-sm text-muted">Что пора сшить — по остаткам склада.</p>
       </div>
 
-      <div
-        className="grid grid-cols-2 gap-1 rounded-xl bg-elevated p-1"
-        aria-label="Раздел производства"
-      >
-        {(
-          [
-            ["production", "Производство"],
-            ["plan", "Предзаказ"],
-          ] as const
-        ).map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={pageTab === v}
-            onClick={() => setPageTab(v)}
-            className={cn(
-              "rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-              pageTab === v ? "bg-surface text-fg shadow-sm" : "text-muted",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className={pageTab === "production" ? "" : "hidden"}>
-        <ProductionMovements />
-      </div>
-      <div className={pageTab === "plan" ? "space-y-6" : "hidden"}>
+      <div className="space-y-6">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Позиций ниже порога" value={String(rows.length)} />
           <Stat label="Осталось запустить" value={formatNum(need)} tone="warn" />
@@ -425,9 +371,7 @@ function PreorderPage() {
               <Card key={batch.id} className="space-y-2 p-3">
                 <div className="flex justify-between">
                   <Badge tone={productionStageTone(batch.stage)}>
-                    {batch.stage === "cutting"
-                      ? "Осталось принять крой"
-                      : productionStageLabel(batch.stage)}
+                    {batch.stage === "cutting" ? "В работе" : productionStageLabel(batch.stage)}
                   </Badge>
                   <b>{formatNum(productionPairs(batch))} пар</b>
                 </div>
@@ -437,19 +381,12 @@ function PreorderPage() {
                     .join(" · ")}
                 </p>
                 <p className="text-xs text-muted">
-                  {batch.stage === "cutting"
-                    ? "Примите фактическое количество в журнале, выбрав этот предзаказ."
-                    : "Старая партия: сверьте фактическое место и количество, затем внесите начальные остатки. Автоприёмка отключена."}
+                  Создан {formatDate(batch.createdAt.slice(0, 10))}. Готовые пары вносите приходом
+                  на склад, затем уберите предзаказ.
                 </p>
-                {!moves.some((m) => !m.cancelledAt && m.planId === batch.id) ? (
-                  <Button variant="secondary" onClick={() => cancelBatch(batch.id)}>
-                    Отменить после сверки
-                  </Button>
-                ) : (
-                  <p className="text-xs text-muted">
-                    Частично принят — исправление факта через журнал.
-                  </p>
-                )}
+                <Button variant="secondary" onClick={() => cancelBatch(batch.id)}>
+                  Убрать предзаказ
+                </Button>
               </Card>
             ))}
           </section>
@@ -459,9 +396,7 @@ function PreorderPage() {
           <section className="space-y-3">
             <div>
               <h2 className="text-lg font-medium">Последние завершённые партии</h2>
-              <p className="text-sm text-muted">
-                История старых завершённых партий. Новая приёмка отражается в журнале.
-              </p>
+              <p className="text-sm text-muted">История старых партий.</p>
             </div>
             <Card className="divide-y divide-border">
               {completedBatches.slice(0, 8).map((batch) => (
