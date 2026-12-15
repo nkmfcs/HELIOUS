@@ -135,17 +135,37 @@ function OrdersPage() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-sm font-semibold tabular">
-                            {formatSum(o.totalSum)}
-                          </div>
-                          {o.status === "assembling" ? (
-                            <Badge tone="warn">Сборка</Badge>
-                          ) : o.status === "cancelled" ? (
-                            <Badge>Отменён</Badge>
-                          ) : d > 0 ? (
-                            <Badge tone="danger">Долг</Badge>
+                          {o.status === "shipped" && d > 0 ? (
+                            <>
+                              <div className="text-sm font-semibold tabular text-danger">
+                                {formatSum(d)}
+                              </div>
+                              {o.paidSum > 0 ? (
+                                <div className="text-xs font-medium tabular text-ok">
+                                  отдали {formatSum(o.paidSum)}
+                                </div>
+                              ) : (
+                                <Badge tone="danger">Долг</Badge>
+                              )}
+                            </>
+                          ) : o.status === "shipped" ? (
+                            <>
+                              <div className="text-sm font-semibold tabular text-ok">
+                                {formatSum(o.totalSum)}
+                              </div>
+                              <Badge tone="ok">Оплачен</Badge>
+                            </>
                           ) : (
-                            <Badge tone="ok">Оплачен</Badge>
+                            <>
+                              <div className="text-sm font-semibold tabular">
+                                {formatSum(o.totalSum)}
+                              </div>
+                              {o.status === "assembling" ? (
+                                <Badge tone="warn">Сборка</Badge>
+                              ) : (
+                                <Badge>Отменён</Badge>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
