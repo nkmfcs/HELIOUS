@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultBoxes, ensureBoxes } from "../src/lib/boxes.ts";
 import {
+  groupItemsBySize,
   addItemsToStock,
   allocateOrder,
   capItems,
@@ -140,11 +141,22 @@ test("worker pairs are summed per worker and keep the rate they were taken at", 
 import { manualProductionItems } from "../src/lib/production.ts";
 
 test("manual production is not capped by the stock threshold", () => {
-  assert.deepEqual(manualProductionItems([{ color: "white", size: 14, qty: 100 }, { color: "white", size: 14, qty: 25 }, { color: "black", size: 19, qty: 7 }]), [{ color: "white", size: 14, qty: 125 }, { color: "black", size: 19, qty: 7 }]);
+  assert.deepEqual(
+    manualProductionItems([
+      { color: "white", size: 14, qty: 100 },
+      { color: "white", size: 14, qty: 25 },
+      { color: "black", size: 19, qty: 7 },
+    ]),
+    [
+      { color: "white", size: 14, qty: 125 },
+      { color: "black", size: 19, qty: 7 },
+    ],
+  );
 });
 
 test("manual production rejects invalid quantities and sizes", () => {
-  for (const qty of [0, -1, 1.5, Infinity]) assert.equal(manualProductionItems([{ color: "white", size: 14, qty }]), null);
+  for (const qty of [0, -1, 1.5, Infinity])
+    assert.equal(manualProductionItems([{ color: "white", size: 14, qty }]), null);
   assert.equal(manualProductionItems([{ color: "white", size: 99, qty: 5 }]), null);
 });
 
@@ -175,4 +187,21 @@ test("top-up: added pairs leave missing, never below zero", () => {
 test("assembling order has no debt", () => {
   assert.equal(orderDebt({ status: "assembling", totalSum: 90_000, paidSum: 0 }), 0);
   assert.equal(orderDebt({ status: "shipped", totalSum: 90_000, paidSum: 0 }), 90_000);
+});
+
+test("сборка группируется по размеру, внутри размера — по цвету", () => {
+  const groups = groupItemsBySize([
+    { color: "gold", size: 17, qty: 10 },
+    { color: "white", size: 18, qty: 15 },
+    { color: "white", size: 17, qty: 5 },
+    { color: "gray", size: 16, qty: 5 },
+  ]);
+  assert.deepEqual(
+    groups.map((g) => [g.size, g.items.map((i) => i.color)]),
+    [
+      [16, ["gray"]],
+      [17, ["white", "gold"]],
+      [18, ["white"]],
+    ],
+  );
 });

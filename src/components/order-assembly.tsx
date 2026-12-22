@@ -1,15 +1,14 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BoxBadge } from "@/components/box-badge";
 import { QtyStepper } from "@/components/qty-stepper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
-import { groupItemsByBox } from "@/lib/boxes";
 import { colorLabel, formatDate, formatSum, todayISO } from "@/lib/format";
+import { groupItemsBySize } from "@/lib/inventory";
 import { useWarehouse } from "@/lib/store";
 import { type Order, type OrderItem } from "@/lib/types";
 import { hasCustomPrices, itemsSum, priceOf } from "@/lib/pricing";
@@ -24,7 +23,6 @@ const key = (i: { color: string; size: number }) => `${i.color}-${i.size}`;
 export function OrderAssembly({ order }: { order: Order }) {
   const navigate = useNavigate();
   const stock = useWarehouse((s) => s.stock);
-  const boxes = useWarehouse((s) => s.boxes);
   const orders = useWarehouse((s) => s.orders);
   const client = useWarehouse((s) => s.clients.find((c) => c.id === order.clientId));
   const setPicked = useWarehouse((s) => s.setAssemblyPicked);
@@ -171,11 +169,8 @@ export function OrderAssembly({ order }: { order: Order }) {
         ) : null}
       </Card>
 
-      {groupItemsByBox(boxes, rows).map((g) => (
-        <Card key={g.box} className="overflow-hidden">
-          <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium">
-            <BoxBadge box={g.box} /> Коробка
-          </div>
+      {rows.length > 0 ? (
+        <Card className="overflow-hidden">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs uppercase tracking-wide text-subtle">
@@ -186,65 +181,78 @@ export function OrderAssembly({ order }: { order: Order }) {
               </tr>
             </thead>
             <tbody>
-              {g.items.map((r) => {
-                const full = r.got === r.max && r.max > 0;
-                const other = reservedElsewhere.get(key(r)) ?? 0;
-                return (
-                  <tr
-                    key={key(r)}
-                    className={cn(
-                      "border-t border-border/70",
-                      full ? "bg-ok-bg/40" : r.max === 0 ? "bg-danger-bg/30" : "",
-                    )}
-                  >
-                    <td className="px-4 py-2">
-                      <div className="font-medium">
-                        {colorLabel(r.color)} {r.size}
-                      </div>
-                      {other > 0 ? (
-                        <div className="text-[11px] text-warn">ещё {other} в других сборках</div>
-                      ) : null}
-                    </td>
-                    <td className="px-1 py-2 text-center font-mono tabular">{r.qty}</td>
-                    <td
-                      className={cn(
-                        "px-1 py-2 text-center font-mono tabular",
-                        r.have < r.qty ? "text-danger" : "text-muted",
-                      )}
-                    >
-                      {r.have}
-                    </td>
-                    <td className="px-2 py-1.5 text-right">
-                      {r.max === 0 ? (
-                        <span className="pr-2 text-xs text-danger">нет</span>
-                      ) : (
-                        <div className="inline-flex items-center gap-1">
-                          <QtyStepper
-                            compact
-                            value={r.got}
-                            onChange={(v) => update(r, Math.min(r.max, v))}
-                          />
-                          <button
-                            type="button"
-                            aria-label="Собрал всё"
-                            onClick={() => update(r, full ? 0 : r.max)}
-                            className={cn(
-                              "grid size-9 place-items-center rounded-sm",
-                              full ? "bg-ok text-white" : "bg-elevated text-subtle",
-                            )}
-                          >
-                            <Check className="size-4" />
-                          </button>
-                        </div>
-                      )}
+              {groupItemsBySize(rows).map((g) => (
+                <Fragment key={g.size}>
+                  <tr className="border-t border-border bg-elevated">
+                    <th scope="rowgroup" colSpan={3} className="px-4 py-2 text-left font-semibold">
+                      Размер {g.size}
+                    </th>
+                    <td className="px-4 py-2 text-right font-mono text-xs text-muted tabular">
+                      {g.items.reduce((s, r) => s + r.got, 0)}/
+                      {g.items.reduce((s, r) => s + r.qty, 0)}
                     </td>
                   </tr>
-                );
-              })}
+                  {g.items.map((r) => {
+                    const full = r.got === r.max && r.max > 0;
+                    const other = reservedElsewhere.get(key(r)) ?? 0;
+                    return (
+                      <tr
+                        key={key(r)}
+                        className={cn(
+                          "border-t border-border/70",
+                          full ? "bg-ok-bg/40" : r.max === 0 ? "bg-danger-bg/30" : "",
+                        )}
+                      >
+                        <td className="px-4 py-2">
+                          <div className="font-medium">{colorLabel(r.color)}</div>
+                          {other > 0 ? (
+                            <div className="text-[11px] text-warn">
+                              ещё {other} в других сборках
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-1 py-2 text-center font-mono tabular">{r.qty}</td>
+                        <td
+                          className={cn(
+                            "px-1 py-2 text-center font-mono tabular",
+                            r.have < r.qty ? "text-danger" : "text-muted",
+                          )}
+                        >
+                          {r.have}
+                        </td>
+                        <td className="px-2 py-1.5 text-right">
+                          {r.max === 0 ? (
+                            <span className="pr-2 text-xs text-danger">нет</span>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <QtyStepper
+                                compact
+                                value={r.got}
+                                onChange={(v) => update(r, Math.min(r.max, v))}
+                              />
+                              <button
+                                type="button"
+                                aria-label="Собрал всё"
+                                onClick={() => update(r, full ? 0 : r.max)}
+                                className={cn(
+                                  "grid size-9 place-items-center rounded-sm",
+                                  full ? "bg-ok text-white" : "bg-elevated text-subtle",
+                                )}
+                              >
+                                <Check className="size-4" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))}
             </tbody>
           </table>
         </Card>
-      ))}
+      ) : null}
 
       <Card className="space-y-3 p-4">
         <div>
