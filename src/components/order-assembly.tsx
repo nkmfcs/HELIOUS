@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { colorLabel, formatDate, formatSum, todayISO } from "@/lib/format";
-import { groupItemsBySize } from "@/lib/inventory";
+import { groupItemsByColor } from "@/lib/inventory";
 import { useWarehouse } from "@/lib/store";
 import { type Order, type OrderItem } from "@/lib/types";
 import { hasCustomPrices, itemsSum, priceOf } from "@/lib/pricing";
@@ -174,18 +174,18 @@ export function OrderAssembly({ order }: { order: Order }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs uppercase tracking-wide text-subtle">
-                <th className="px-4 py-2 text-left font-medium">Позиция</th>
+                <th className="px-4 py-2 text-left font-medium">Размер</th>
                 <th className="px-1 py-2 text-center font-medium">Надо</th>
                 <th className="px-1 py-2 text-center font-medium">Склад</th>
                 <th className="px-3 py-2 text-right font-medium">Собрал</th>
               </tr>
             </thead>
             <tbody>
-              {groupItemsBySize(rows).map((g) => (
-                <Fragment key={g.size}>
+              {groupItemsByColor(rows).map((g) => (
+                <Fragment key={g.color}>
                   <tr className="border-t border-border bg-elevated">
                     <th scope="rowgroup" colSpan={3} className="px-4 py-2 text-left font-semibold">
-                      Размер {g.size}
+                      {colorLabel(g.color)}
                     </th>
                     <td className="px-4 py-2 text-right font-mono text-xs text-muted tabular">
                       {g.items.reduce((s, r) => s + r.got, 0)}/
@@ -204,7 +204,7 @@ export function OrderAssembly({ order }: { order: Order }) {
                         )}
                       >
                         <td className="px-4 py-2">
-                          <div className="font-medium">{colorLabel(r.color)}</div>
+                          <div className="font-medium">{r.size}</div>
                           {other > 0 ? (
                             <div className="text-[11px] text-warn">
                               ещё {other} в других сборках

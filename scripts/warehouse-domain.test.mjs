@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultBoxes, ensureBoxes } from "../src/lib/boxes.ts";
 import {
-  groupItemsBySize,
+  groupItemsByColor,
   addItemsToStock,
   allocateOrder,
   capItems,
@@ -189,19 +189,19 @@ test("assembling order has no debt", () => {
   assert.equal(orderDebt({ status: "shipped", totalSum: 90_000, paidSum: 0 }), 90_000);
 });
 
-test("сборка группируется по размеру, внутри размера — по цвету", () => {
-  const groups = groupItemsBySize([
+test("сборка группируется по цвету, внутри цвета — по размеру", () => {
+  const groups = groupItemsByColor([
     { color: "gold", size: 17, qty: 10 },
     { color: "white", size: 18, qty: 15 },
     { color: "white", size: 17, qty: 5 },
     { color: "gray", size: 16, qty: 5 },
   ]);
   assert.deepEqual(
-    groups.map((g) => [g.size, g.items.map((i) => i.color)]),
+    groups.map((g) => [g.color, g.items.map((i) => i.size)]),
     [
-      [16, ["gray"]],
-      [17, ["white", "gold"]],
-      [18, ["white"]],
+      ["white", [17, 18]],
+      ["gray", [16]],
+      ["gold", [17]],
     ],
   );
 });
