@@ -129,14 +129,12 @@ export function capItems(items: readonly OrderItem[], limit: readonly OrderItem[
   );
 }
 
-/** Группы по размеру (от меньшего к большему), внутри — цвета в обычном порядке. */
-export function groupItemsBySize<T extends { color: Color; size: number }>(
+/** Группы по цвету в обычном порядке, внутри — размеры от меньшего к большему. */
+export function groupItemsByColor<T extends { color: Color; size: number }>(
   items: T[],
-): { size: number; items: T[] }[] {
-  return SIZES.map((size) => ({
-    size,
-    items: items
-      .filter((i) => i.size === size)
-      .sort((a, b) => COLORS.indexOf(a.color) - COLORS.indexOf(b.color)),
+): { color: Color; items: T[] }[] {
+  return COLORS.map((color) => ({
+    color,
+    items: items.filter((i) => i.color === color).sort((a, b) => a.size - b.size),
   })).filter((g) => g.items.length > 0);
 }
