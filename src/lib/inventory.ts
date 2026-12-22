@@ -1,4 +1,4 @@
-import { COLORS, SIZES, type OrderItem, type Stock } from "./types.ts";
+import { COLORS, SIZES, type Color, type OrderItem, type Stock } from "./types.ts";
 
 export type StockShortage = OrderItem & { have: number };
 
@@ -127,4 +127,16 @@ export function capItems(items: readonly OrderItem[], limit: readonly OrderItem[
       qty: Math.min(item.qty, max.get(`${item.color}-${item.size}`) ?? 0),
     })),
   );
+}
+
+/** Группы по размеру (от меньшего к большему), внутри — цвета в обычном порядке. */
+export function groupItemsBySize<T extends { color: Color; size: number }>(
+  items: T[],
+): { size: number; items: T[] }[] {
+  return SIZES.map((size) => ({
+    size,
+    items: items
+      .filter((i) => i.size === size)
+      .sort((a, b) => COLORS.indexOf(a.color) - COLORS.indexOf(b.color)),
+  })).filter((g) => g.items.length > 0);
 }
